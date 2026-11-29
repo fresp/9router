@@ -933,6 +933,7 @@ function ComboCard({ combo, getCaps, comboByName = {}, activeProviders = [], rou
           members={combo.models}
           currentInstructions={strategy.routerInstructions}
           currentDescriptions={strategy.memberDescriptions}
+          currentIncludeRole={strategy.routerIncludeRole === true}
           onSave={onSetStrategy}
         />
       )}
