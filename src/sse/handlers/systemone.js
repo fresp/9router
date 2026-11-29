@@ -5,11 +5,11 @@ import {
   extractApiKey,
   isValidApiKey,
 } from "../services/auth.js";
-import { getSettings, getCustomModels } from "@/lib/localDb";
+import { getSettings } from "@/lib/localDb";
 import { getModelInfo, getRouterCombo } from "../services/model.js";
+import { getCustomSystemoneUpstreamId } from "../services/systemoneModel.js";
 import { getKeyAccessContext, enforceKeyAccess, enforceKeyAccessResolved } from "../services/keyAccess.js";
 import { handleSystemoneCore, validateSystemonePayload } from "open-sse/handlers/systemoneCore.js";
-import REGISTRY from "open-sse/providers/registry/index.js";
 import { errorResponse, unavailableResponse } from "open-sse/utils/error.js";
 import { HTTP_STATUS } from "open-sse/config/runtimeConfig.js";
 import * as log from "../utils/logger.js";
@@ -101,20 +101,8 @@ async function runSystemoneModel({ body, modelStr, request, apiKey, pathname, ch
 
   const { provider, model } = modelInfo;
 
-  // Resolve optional custom-model upstreamModelId (e.g. Cloudflare decision models registered via /api/models/custom).
-  let customUpstreamModelId = null;
-  try {
-    const entry = REGISTRY.find((r) => r.id === provider || r.alias === provider);
-    const acceptedAliases = new Set([provider, entry?.id, entry?.alias, entry?.uiAlias, ...(entry?.aliases || [])].filter(Boolean));
-    const customModels = await getCustomModels();
-    const hit = customModels.find(
-      (c) => c && c.type === "systemone" && acceptedAliases.has(c.providerAlias) && c.id === model
-        && typeof c.upstreamModelId === "string" && c.upstreamModelId.trim()
-    );
-    if (hit) customUpstreamModelId = hit.upstreamModelId.trim();
-  } catch {
-    // DB unreadable: fall back to static registry metadata
-  }
+  // Optional custom-model upstreamModelId (e.g. Cloudflare decision models registered via /api/models/custom).
+  const customUpstreamModelId = await getCustomSystemoneUpstreamId(provider, model);
 
   const payloadError = validateSystemonePayload(body, provider, model);
   if (payloadError) {

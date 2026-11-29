@@ -1,4 +1,5 @@
 import { getModelInfo } from "../services/model.js";
+import { getCustomSystemoneUpstreamId } from "../services/systemoneModel.js";
 import { getProviderCredentials, markAccountUnavailable, clearAccountError } from "../services/auth.js";
 import { checkAndRefreshToken } from "../services/tokenRefresh.js";
 import { getComboByName } from "@/lib/localDb";
@@ -64,6 +65,8 @@ async function askRouter(targetModel, { state, criteria, routerInstructions, log
     }
 
     const refreshedCredentials = await checkAndRefreshToken(provider, credentials);
+    // A custom router model may name its upstream selector (Cloudflare decision models).
+    const customUpstreamModelId = await getCustomSystemoneUpstreamId(provider, model);
     const systemoneBody = {
       model,
       state,
@@ -83,7 +86,7 @@ async function askRouter(targetModel, { state, criteria, routerInstructions, log
 
     const corePromise = handleSystemoneCore({
       body: systemoneBody,
-      modelInfo: { provider, model },
+      modelInfo: { provider, model, ...(customUpstreamModelId ? { upstreamModelId: customUpstreamModelId } : {}) },
       credentials: refreshedCredentials,
       log,
       onRequestSuccess: async () => {

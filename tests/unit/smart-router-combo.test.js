@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   getComboByName: vi.fn(),
+  getCustomModels: vi.fn(),
   getModelInfo: vi.fn(),
   getProviderCredentials: vi.fn(),
   markAccountUnavailable: vi.fn(),
@@ -17,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   handleSystemoneCore: vi.fn(),
 }));
 
-vi.mock("@/lib/localDb", () => ({ getComboByName: mocks.getComboByName }));
+vi.mock("@/lib/localDb", () => ({ getComboByName: mocks.getComboByName, getCustomModels: mocks.getCustomModels }));
 vi.mock("@/sse/services/model.js", () => ({ getModelInfo: mocks.getModelInfo }));
 vi.mock("@/sse/services/auth.js", () => ({
   getProviderCredentials: mocks.getProviderCredentials,
@@ -54,7 +55,9 @@ beforeEach(() => {
     if (name === "chat-combo") return { id: "3", name, kind: null, models: ["cc/claude-opus-5-5"] };
     return null;
   });
+  mocks.getCustomModels.mockResolvedValue([]);
   mocks.getModelInfo.mockImplementation(async (m) => {
+    if (m === "cf/@cf/acme/decider") return { provider: "cloudflare-ai", model: "@cf/acme/decider" };
     if (m === CF) return { provider: "cloudflare-ai", model: "@cf/cloudflare/clef" };
     if (m === OC) return { provider: "opencode", model: "jev-1.13-free" };
     return { provider: null, model: m };
@@ -63,6 +66,20 @@ beforeEach(() => {
   mocks.checkAndRefreshToken.mockImplementation(async (_p, c) => c);
   mocks.markAccountUnavailable.mockResolvedValue({ shouldFallback: true, cooldownMs: 2000 });
   mocks.clearAccountError.mockResolvedValue();
+});
+
+describe("custom router model", () => {
+  it("passes a custom System One model's upstream selector to the core", async () => {
+    mocks.getCustomModels.mockResolvedValueOnce([
+      { providerAlias: "cf", id: "@cf/acme/decider", type: "systemone", upstreamModelId: "decider" },
+    ]);
+    mocks.handleSystemoneCore.mockResolvedValueOnce(ok("oca-deep", 0.9));
+    const res = await resolveSmartChoice({ body, models, routerModel: "cf/@cf/acme/decider", log: logger() });
+    expect(res.choice).toBe("oca-deep");
+    expect(mocks.handleSystemoneCore.mock.calls[0][0].modelInfo).toEqual({
+      provider: "cloudflare-ai", model: "@cf/acme/decider", upstreamModelId: "decider",
+    });
+  });
 });
 
 describe("resolveRouterChain", () => {
