@@ -7,8 +7,9 @@ import {
 } from "../services/auth.js";
 import { getSettings } from "@/lib/localDb";
 import { getModelInfo, getRouterCombo } from "../services/model.js";
+import { getCustomSystemoneUpstreamId } from "../services/systemoneModel.js";
 import { getKeyAccessContext, enforceKeyAccess, enforceKeyAccessResolved } from "../services/keyAccess.js";
-import { handleSystemoneCore } from "open-sse/handlers/systemoneCore.js";
+import { handleSystemoneCore, validateSystemonePayload } from "open-sse/handlers/systemoneCore.js";
 import { errorResponse, unavailableResponse } from "open-sse/utils/error.js";
 import { HTTP_STATUS } from "open-sse/config/runtimeConfig.js";
 import * as log from "../utils/logger.js";
@@ -64,9 +65,6 @@ export async function handleSystemone(request) {
   if (body.state === undefined || body.state === null) {
     return errorResponse(HTTP_STATUS.BAD_REQUEST, "Missing required field: state");
   }
-  if (!body.questions || typeof body.questions !== "object" || Array.isArray(body.questions)) {
-    return errorResponse(HTTP_STATUS.BAD_REQUEST, "Missing required field: questions");
-  }
 
   // A router combo (kind "systemone"): try its members in order and return the first answer.
   // The access decision is made once, on the combo; an allowed combo grants its members.
@@ -102,6 +100,14 @@ async function runSystemoneModel({ body, modelStr, request, apiKey, pathname, ch
   }
 
   const { provider, model } = modelInfo;
+
+  // Optional custom-model upstreamModelId (e.g. Cloudflare decision models registered via /api/models/custom).
+  const customUpstreamModelId = await getCustomSystemoneUpstreamId(provider, model);
+
+  const payloadError = validateSystemonePayload(body, provider, model);
+  if (payloadError) {
+    return errorResponse(HTTP_STATUS.BAD_REQUEST, payloadError);
+  }
 
   // Per-key access control: checked before any credential lookup.
   if (checkAccess) {
@@ -145,7 +151,7 @@ async function runSystemoneModel({ body, modelStr, request, apiKey, pathname, ch
 
     const result = await handleSystemoneCore({
       body,
-      modelInfo: { provider, model },
+      modelInfo: { provider, model, ...(customUpstreamModelId ? { upstreamModelId: customUpstreamModelId } : {}) },
       credentials: refreshedCredentials,
       log,
       onRequestSuccess: async () => {
