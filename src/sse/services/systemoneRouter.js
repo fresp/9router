@@ -151,6 +151,7 @@ export async function resolveSmartChoice({
   routerModel = DEFAULT_SYSTEMONE_ROUTER_MODEL,
   routerInstructions,
   memberDescriptions,
+  routerIncludeRole = false,
   log,
   timeoutMs = DEFAULT_SYSTEMONE_TIMEOUT_MS,
 }) {
@@ -160,7 +161,7 @@ export async function resolveSmartChoice({
     ? routerModel.trim()
     : DEFAULT_SYSTEMONE_ROUTER_MODEL;
 
-  const state = extractPromptState(body);
+  const state = extractPromptState(body, undefined, { includeRole: routerIncludeRole === true });
   if (!state) {
     log?.debug?.("COMBO", "smart-router: empty prompt state, skipping classification");
     return noDecision("no_prompt");

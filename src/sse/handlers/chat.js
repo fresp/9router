@@ -193,6 +193,7 @@ export async function handleChat(request, clientRawRequest = null) {
             routerModel: comboCfg.routerModel,
             routerInstructions: comboCfg.routerInstructions,
             memberDescriptions: comboCfg.memberDescriptions,
+            routerIncludeRole: comboCfg.routerIncludeRole === true,
             log,
           })
         : null,
@@ -322,6 +323,7 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
               routerModel: comboCfg.routerModel,
               routerInstructions: comboCfg.routerInstructions,
               memberDescriptions: comboCfg.memberDescriptions,
+              routerIncludeRole: comboCfg.routerIncludeRole === true,
               log,
             })
           : null,
