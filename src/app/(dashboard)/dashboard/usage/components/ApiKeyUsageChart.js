@@ -12,12 +12,8 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import Card from "@/shared/components/Card";
+import { fmtCompactTokens } from "./tokenDisplay";
 
-const fmtTokens = (n) => {
-  if (n >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
-  if (n >= 1000) return `${(n / 1000).toFixed(1)}K`;
-  return String(Math.round(n || 0));
-};
 const fmtCost = (n) => `$${(n || 0).toFixed(2)}`;
 const fmtRequests = (n) => new Intl.NumberFormat().format(n || 0);
 
@@ -25,7 +21,7 @@ const fmtRequests = (n) => new Intl.NumberFormat().format(n || 0);
 const fmtHour = (ts) => new Date(ts).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false });
 
 const VIEW_MODES = [
-  { value: "tokens", label: "Tokens", formatter: fmtTokens },
+  { value: "tokens", label: "Tokens", formatter: fmtCompactTokens },
   { value: "requests", label: "Requests", formatter: fmtRequests },
   { value: "cost", label: "Cost", formatter: fmtCost },
 ];
