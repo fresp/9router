@@ -51,7 +51,8 @@ describe("cloudflare-ai registry model seeds (#5735)", () => {
   it("gives every model a valid ID starting with @cf/ and a display name", () => {
     for (const m of cloudflareAi.models) {
       expect(typeof m.id).toBe("string");
-      expect(m.id.startsWith("@cf/")).toBe(true);
+      // Third-party models on the generic /ai/run endpoint (inputEnvelope) keep their vendor id.
+      if (!m.inputEnvelope) expect(m.id.startsWith("@cf/")).toBe(true);
       expect(typeof m.name).toBe("string");
       expect(m.name.length).toBeGreaterThan(0);
     }
