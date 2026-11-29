@@ -25,6 +25,13 @@ function sanitizeTransport(transport, type) {
   return transport.trim();
 }
 
+function sanitizeUpstreamModelId(upstreamModelId) {
+  if (typeof upstreamModelId !== "string") return null;
+  const trimmed = upstreamModelId.trim();
+  if (!trimmed || trimmed.length > 256 || /[\r\n\0]/.test(trimmed)) return null;
+  return trimmed;
+}
+
 // GET /api/models/custom - List all custom models
 export async function GET() {
   try {
@@ -39,7 +46,7 @@ export async function GET() {
 // POST /api/models/custom - Add custom model
 export async function POST(request) {
   try {
-    const { providerAlias, id, type, name, caps, transport, limits } = await request.json();
+    const { providerAlias, id, type, name, caps, transport, limits, upstreamModelId } = await request.json();
     if (!providerAlias || !id) {
       return NextResponse.json({ error: "providerAlias and id required" }, { status: 400 });
     }
@@ -47,7 +54,17 @@ export async function POST(request) {
     const cleanTransport = sanitizeTransport(transport, type || "llm");
     // Upstream-declared token limits (import from /models); positive ints only.
     const cleanLimits = sanitizeLimits(limits);
-    const added = await addCustomModel({ providerAlias, id, type: type || "llm", name, ...(cleanCaps ? { caps: cleanCaps } : {}), ...(cleanTransport ? { transport: cleanTransport } : {}), ...(cleanLimits ? { limits: cleanLimits } : {}) });
+    const cleanUpstreamModelId = sanitizeUpstreamModelId(upstreamModelId);
+    const added = await addCustomModel({
+      providerAlias,
+      id,
+      type: type || "llm",
+      name,
+      ...(cleanCaps ? { caps: cleanCaps } : {}),
+      ...(cleanTransport ? { transport: cleanTransport } : {}),
+      ...(cleanLimits ? { limits: cleanLimits } : {}),
+      ...(cleanUpstreamModelId ? { upstreamModelId: cleanUpstreamModelId } : {}),
+    });
     return NextResponse.json({ success: true, added });
   } catch (error) {
     console.log("Error adding custom model:", error);
