@@ -17,12 +17,14 @@ export default function SmartPolicyModal({
   members,
   currentInstructions = "",
   currentDescriptions,
+  currentIncludeRole = false,
   onSave,
 }) {
   const [selectedPolicy, setSelectedPolicy] = useState("smart");
   const [threshold, setThreshold] = useState(80);
   const [instructions, setInstructions] = useState("");
   const [descriptions, setDescriptions] = useState({});
+  const [includeRole, setIncludeRole] = useState(false);
 
   const memberNames = [...new Set(
     (Array.isArray(members) ? members : [])
@@ -44,8 +46,9 @@ export default function SmartPolicyModal({
       setInstructions(typeof currentInstructions === "string" ? currentInstructions : "");
       const parsed = JSON.parse(descriptionsKey);
       setDescriptions(parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {});
+      setIncludeRole(currentIncludeRole === true);
     }
-  }, [isOpen, currentPolicy, currentThreshold, currentInstructions, descriptionsKey]);
+  }, [isOpen, currentPolicy, currentThreshold, currentInstructions, descriptionsKey, currentIncludeRole]);
 
   const handleSave = () => {
     const finalThreshold = selectedPolicy === "custom"
@@ -68,6 +71,7 @@ export default function SmartPolicyModal({
       confidenceThreshold: finalThreshold,
       routerInstructions: instructions.trim() || undefined,
       memberDescriptions: Object.keys(cleanDescriptions).length > 0 ? cleanDescriptions : undefined,
+      routerIncludeRole: includeRole || undefined,
     });
     onClose();
   };
@@ -233,6 +237,21 @@ export default function SmartPolicyModal({
               className="w-full px-3 py-2 text-xs border border-border rounded-lg bg-background focus:outline-none focus:border-primary resize-y"
             />
           </div>
+
+          <label className="flex items-start gap-2 text-xs text-text-main cursor-pointer">
+            <input
+              type="checkbox"
+              checked={includeRole}
+              onChange={(e) => setIncludeRole(e.target.checked)}
+              className="mt-0.5"
+            />
+            <span>
+              Include the agent role
+              <span className="block text-[11px] text-text-muted leading-relaxed">
+                Also send the role from the system prompt (up to 600 characters). Use it for autonomous agents whose first message is a short instruction such as &quot;read the issue&quot;, so the router sees what the agent is for.
+              </span>
+            </span>
+          </label>
 
           {memberNames.length > 0 && (
             <div className="flex flex-col gap-1.5">

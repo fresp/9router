@@ -16,6 +16,8 @@ export const STICKY_SESSION_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
 export const DEFAULT_ROUTE_INSTRUCTIONS = "Which of these configured models is the most appropriate for this request?";
 export const MAX_ROUTE_INSTRUCTIONS_CHARS = 4000;
 export const MAX_MEMBER_DESCRIPTION_CHARS = 1000;
+// Share of the router state given to the agent role when a combo includes it.
+export const MAX_ROLE_CHARS = 600;
 
 /**
  * In-memory session stickiness store for smart-routed combos.
@@ -27,11 +29,68 @@ const comboSessionModelStore = new Map();
  * Extract prompt text from the request body for System One classification.
  * Takes the last user turn (or prompt) and truncates to avoid token waste.
  *
+ * With `includeRole`, the agent role from the system prompt goes in front of the request
+ * (see extractAgentRole). Autonomous agents open a run with a short operational message
+ * ("read the issue, run the command") while what they are for lives in the system prompt,
+ * so the request alone reads as quick work every time.
+ *
  * @param {object} body - Request body
  * @param {number} [maxChars=MAX_STATE_CHARS] - Max character cap
+ * @param {{ includeRole?: boolean }} [options]
  * @returns {string} Clean prompt state
  */
-export function extractPromptState(body, maxChars = MAX_STATE_CHARS) {
+export function extractPromptState(body, maxChars = MAX_STATE_CHARS, options = {}) {
+  const request = extractRequestText(body, maxChars);
+  if (!options?.includeRole) return request;
+  const role = extractAgentRole(body);
+  if (!role) return request;
+  const head = `Agent role: ${role}`;
+  if (!request) return head.slice(0, maxChars);
+  const sep = "\n\nRequest: ";
+  return (head + sep + request).slice(0, maxChars);
+}
+
+/**
+ * The agent role in a request's system prompt: the most specific persona, which is the last
+ * paragraph that starts with "You are" and what follows it (harness text comes first, the
+ * agent's own instructions are layered after it), or the whole system prompt when no such
+ * paragraph exists. Injected context removed, whitespace collapsed, capped at `maxChars`.
+ *
+ * @param {object} body - Request body
+ * @param {number} [maxChars=MAX_ROLE_CHARS] - Max character cap
+ * @returns {string} Role text, or "" when the request has no system prompt
+ */
+export function extractAgentRole(body, maxChars = MAX_ROLE_CHARS) {
+  const text = stripInjectedContext(systemText(body));
+  if (!text) return "";
+  const paragraphs = text.split(/\n\s*\n/);
+  let start = -1;
+  for (let i = paragraphs.length - 1; i >= 0; i--) {
+    if (/^\s*(?:#+[^\n]*\n\s*)?You are\b/i.test(paragraphs[i])) { start = i; break; }
+  }
+  const picked = start >= 0 ? paragraphs.slice(start).join("\n") : text;
+  return picked.replace(/\s+/g, " ").trim().slice(0, maxChars);
+}
+
+// System prompt text across client formats: Claude `system` (string or blocks), chat
+// `system` / `developer` messages, Responses `instructions`, Gemini `systemInstruction`.
+function systemText(body) {
+  if (!body || typeof body !== "object") return "";
+  const parts = [];
+  if (body.system !== undefined) parts.push(extractTextFromContent(body.system));
+  if (typeof body.instructions === "string") parts.push(body.instructions);
+  const gemini = body.systemInstruction ?? body.system_instruction;
+  if (gemini) parts.push(extractTextFromContent(gemini.parts ?? gemini));
+  const turns = requestTurns(body);
+  if (turns) {
+    for (const msg of turns) {
+      if (msg?.role === ROLE.SYSTEM || msg?.role === ROLE.DEVELOPER) parts.push(turnText(msg));
+    }
+  }
+  return parts.filter((p) => typeof p === "string" && p.trim()).join("\n\n");
+}
+
+function extractRequestText(body, maxChars) {
   if (!body || typeof body !== "object") return "";
 
   const messages = requestTurns(body);
