@@ -59,9 +59,15 @@ async function askRouter(targetModel, { state, criteria, routerInstructions, log
 
     const { provider, model } = modelInfo;
     const credentials = await getProviderCredentials(provider, new Set(), model);
-    if (!credentials || credentials.allRateLimited) {
+    if (!credentials) {
       log?.warn?.("COMBO", `smart-router${label}: no credentials available for router provider "${provider}"`);
       return { failure: "no_credentials" };
+    }
+    if (credentials.allRateLimited) {
+      // Every account is benched (usually by an earlier 429/402 from this router), so the
+      // router is skipped without a call until the cooldown ends.
+      log?.warn?.("COMBO", `smart-router${label}: all accounts of router provider "${provider}" on cooldown${credentials.retryAfterHuman ? ` (${credentials.retryAfterHuman})` : ""}`);
+      return { failure: "router_cooldown" };
     }
 
     const refreshedCredentials = await checkAndRefreshToken(provider, credentials);
