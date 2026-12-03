@@ -151,6 +151,7 @@ async function flushToDatabase() {
             pxpipe: item.pxpipe || undefined,
             combo: item.combo || undefined,
             comboVia: item.comboVia || undefined,
+            comboRoute: item.comboRoute || undefined,
             ...(callers.get(item.apiKey) || {}),
           };
 

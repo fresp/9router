@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { FREE_PROVIDERS, AI_PROVIDERS } from "@/shared/constants/providers";
+import { routerFailLabel } from "@/shared/constants/routeOutcome";
 
 // Keep providers without serviceKinds (default LLM) or with "llm" in serviceKinds
 function isLLMProvider(id) {
@@ -123,26 +124,6 @@ const DIRECT_COMBO_LABEL = "Direct (no combo)";
 
 // Router statistics of one combo: how the first model was picked, and how many
 // requests were served by a later member after the first choice failed.
-// Why the router gave no decision, as recorded by resolveSmartChoice / handleComboChat
-const ROUTER_FAIL_LABELS = {
-  http_429: "rate limited (429)",
-  timeout: "timeout",
-  no_prompt: "no prompt text",
-  no_credentials: "no credentials",
-  router_model_unknown: "unknown router model",
-  invalid_response: "invalid response",
-  invalid_choice: "choice not a member",
-  upstream_error: "upstream error",
-  no_decision: "no decision",
-  error: "error",
-};
-
-function routerFailLabel(reason) {
-  if (ROUTER_FAIL_LABELS[reason]) return ROUTER_FAIL_LABELS[reason];
-  const http = /^http_(\d{3})$/.exec(reason);
-  return http ? `HTTP ${http[1]}` : reason;
-}
-
 function ComboRouterStats({ router }) {
   const decided = (router?.routed || 0) + (router?.kept || 0) + (router?.lowConfidence || 0) + (router?.routerFailed || 0) + (router?.defaulted || 0);
   const failReasons = Object.entries(router?.failReasons || {}).sort((a, b) => b[1] - a[1]);
@@ -159,7 +140,7 @@ function ComboRouterStats({ router }) {
           <span title="Router answered below the confidence threshold: configured member order was used">Low confidence <b className="font-semibold text-text-main">{pct(router.lowConfidence)}</b></span>
           <span title="Router gave no decision: configured member order was used">
             Router failed <b className={`font-semibold ${router.routerFailed > 0 ? "text-amber-600 dark:text-amber-400" : "text-text-main"}`}>{pct(router.routerFailed)}</b>
-            {failReasons.length > 0 && <span> ({failReasons.slice(0, 2).map(([reason, n]) => `${routerFailLabel(reason)} ×${fmt(n)}`).join(", ")})</span>}
+            {failReasons.length > 0 && <span title={failReasons.map(([reason, n]) => `${routerFailLabel(reason)} ×${fmt(n)}`).join("\n")}> ({failReasons.slice(0, 3).map(([reason, n]) => `${routerFailLabel(reason)} ×${fmt(n)}`).join(", ")}{failReasons.length > 3 ? ", …" : ""})</span>}
           </span>
           {router.defaulted > 0 && (
             <span title="Recorded before low confidence and router failures were tracked separately">Default order <b className="font-semibold text-text-main">{pct(router.defaulted)}</b></span>

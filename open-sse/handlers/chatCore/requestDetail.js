@@ -79,6 +79,16 @@ export function extractUsageFromResponse(responseBody) {
   return null;
 }
 
+function pickComboRoute(route) {
+  if (!route || typeof route !== "object" || typeof route.route !== "string") return undefined;
+  return {
+    route: route.route,
+    ...(typeof route.confidence === "number" && Number.isFinite(route.confidence) ? { confidence: route.confidence } : {}),
+    ...(typeof route.reason === "string" && route.reason ? { reason: route.reason.slice(0, 40) } : {}),
+    ...(Number.isInteger(route.attempt) && route.attempt > 0 ? { attempt: route.attempt } : {}),
+  };
+}
+
 export function buildRequestDetail(base, overrides = {}) {
   return {
     provider: base.provider || "unknown",
@@ -98,6 +108,8 @@ export function buildRequestDetail(base, overrides = {}) {
     // Combo the request was routed through (outermost) and the nested hop, if any
     combo: typeof base.clientRawRequest?.combo === "string" ? base.clientRawRequest.combo : undefined,
     comboVia: typeof base.clientRawRequest?.comboVia === "string" ? base.clientRawRequest.comboVia : undefined,
+    // How the combo picked the member (routed / kept / low_confidence / router_failed + reason)
+    comboRoute: pickComboRoute(base.clientRawRequest?.comboRoute),
     status: base.status || "success",
     ...overrides
   };

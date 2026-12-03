@@ -54,6 +54,27 @@ describe("request details: combo", () => {
   });
 });
 
+describe("request details: combo route", () => {
+  it("keeps only the known route fields", () => {
+    const d = buildRequestDetail({ ...base, clientRawRequest: { combo: "dpe", comboRoute: { route: "router_failed", confidence: null, attempt: 1, reason: "router_cooldown", extra: "x" } } });
+    expect(d.comboRoute).toEqual({ route: "router_failed", reason: "router_cooldown", attempt: 1 });
+  });
+
+  it("leaves comboRoute unset without a route", () => {
+    expect(buildRequestDetail({ ...base, clientRawRequest: { combo: "dpe" } }).comboRoute).toBeUndefined();
+  });
+
+  it("persists comboRoute through the repo", async () => {
+    delete global._dbAdapter;
+    vi.resetModules();
+    const repo = await import("@/lib/db/repos/requestDetailsRepo.js");
+    await repo.saveRequestDetail(buildRequestDetail({ ...base, clientRawRequest: { combo: "dpe", comboRoute: { route: "routed", confidence: 0.91, attempt: 0 } } }, { id: "r1" }));
+    await repo.__test__.flush();
+    const saved = await repo.getRequestDetailById("r1");
+    expect(saved.comboRoute).toEqual({ route: "routed", confidence: 0.91 });
+  });
+});
+
 describe("request details: combo filter", () => {
   async function seed() {
     delete global._dbAdapter;

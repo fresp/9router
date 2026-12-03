@@ -140,6 +140,19 @@ describe("resolveSmartChoice with a router combo", () => {
     expect(asked()).toEqual(["opencode/jev-1.13-free"]);
   });
 
+  it("reports router_cooldown, not no_credentials, when every router is benched", async () => {
+    mocks.getProviderCredentials.mockImplementation(async () => ({ allRateLimited: true }));
+    const r = await resolveSmartChoice({ body, models, routerModel: "oca-router" });
+    expect(r).toMatchObject({ choice: null, failure: "router_cooldown" });
+    expect(mocks.handleSystemoneCore).not.toHaveBeenCalled();
+  });
+
+  it("reports no_credentials when the router provider has no connection", async () => {
+    mocks.getProviderCredentials.mockImplementation(async () => null);
+    const r = await resolveSmartChoice({ body, models, routerModel: "oca-router" });
+    expect(r).toMatchObject({ choice: null, failure: "no_credentials" });
+  });
+
   it("gives a hanging router only its share of the budget", async () => {
     mocks.handleSystemoneCore
       .mockImplementationOnce(() => new Promise(() => {}))

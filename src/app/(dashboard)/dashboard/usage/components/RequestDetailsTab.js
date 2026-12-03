@@ -8,6 +8,7 @@ import Pagination from "@/shared/components/Pagination";
 import { cn } from "@/shared/utils/cn";
 import { AI_PROVIDERS, getProviderByAlias } from "@/shared/constants/providers";
 import { DIRECT_COMBO_FILTER } from "@/shared/constants/comboKinds";
+import { routeOutcomeLabel, routerFailLabel } from "@/shared/constants/routeOutcome";
 import { getInputTokens, getOutputTokens, getCachedTokens, getCacheCreationTokens } from "./tokenDisplay";
 
 let providerNameCache = null;
@@ -456,6 +457,24 @@ export default function RequestDetailsTab() {
                   <span className="text-text-main font-mono">
                     {selectedDetail.combo}{selectedDetail.comboVia ? ` → ${selectedDetail.comboVia}` : ""}
                   </span>
+                </div>
+              )}
+              {selectedDetail.comboRoute?.route && (
+                <div>
+                  <span className="text-text-muted">Route:</span>{" "}
+                  <span className={cn(
+                    "font-medium",
+                    selectedDetail.comboRoute.route === "router_failed" ? "text-amber-600 dark:text-amber-400" : "text-text-main"
+                  )}>
+                    {routeOutcomeLabel(selectedDetail.comboRoute.route)}
+                    {selectedDetail.comboRoute.reason ? ` (${routerFailLabel(selectedDetail.comboRoute.reason)})` : ""}
+                  </span>
+                  {typeof selectedDetail.comboRoute.confidence === "number" && (
+                    <span className="text-text-muted"> · conf {selectedDetail.comboRoute.confidence.toFixed(2)}</span>
+                  )}
+                  {selectedDetail.comboRoute.attempt > 0 && (
+                    <span className="text-text-muted"> · failover #{selectedDetail.comboRoute.attempt}</span>
+                  )}
                 </div>
               )}
               <div>
